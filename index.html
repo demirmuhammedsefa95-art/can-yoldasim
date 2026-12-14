@@ -1,0 +1,685 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Can Yoldaşım - Kişiselleştirilmiş Sağlık Asistanı</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<meta name="theme-color" content="#C80815">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Can Yoldaşım">
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<script>
+tailwind.config = { theme: { extend: { fontFamily: { sans: ['Plus Jakarta Sans', 'sans-serif'] } } } }
+</script>
+<style>
+  body { background:#FAF6F0; color:#1E293B; }
+  :root { color-scheme: light; box-sizing: border-box; padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
+  button:focus-visible, a:focus-visible { outline:4px solid #E30A17; outline-offset:3px; }
+  .elderly-tap { touch-action:manipulation; user-select:none; -webkit-tap-highlight-color:transparent; }
+  body.giant-text-mode { font-size:1.2rem; }
+  body.giant-text-mode h1 { font-size:2.8rem !important; }
+  body.giant-text-mode h2 { font-size:2.2rem !important; }
+  body.giant-text-mode h3 { font-size:1.8rem !important; }
+  body.giant-text-mode button { font-size:1.25rem !important; }
+</style>
+</head>
+<body id="app-body" class="font-sans min-h-screen flex flex-col antialiased">
+
+<header class="bg-gradient-to-r from-[#9E0610] via-[#C80815] to-[#E30A17] text-white shadow-xl sticky top-0 z-40">
+  <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+    <div class="flex items-center gap-3">
+      <div class="w-11 h-11 rounded-2xl bg-[#FFFDF9] text-[#E30A17] flex items-center justify-center shadow-md">
+        <span aria-hidden="true" class="text-2xl">💓</span>
+      </div>
+      <div>
+        <span class="text-xl font-extrabold">Can Yoldaşım</span>
+        <span class="text-xs text-red-100 block font-medium">Akıllı Sağlık & Sesli Uyarı Sistemi</span>
+      </div>
+    </div>
+    <div class="flex items-center gap-2 flex-wrap">
+      <button id="btn-wake-lock" onclick="toggleWakeLock()" aria-label="Ekranı uyanık tut" class="px-3 py-1.5 rounded-xl bg-black/25 hover:bg-black/35 border border-white/20 flex items-center gap-1.5 text-xs font-bold">
+        <span aria-hidden="true" class="" id="wake-lock-icon">☀️</span>
+        <span id="wake-lock-text" class="hidden sm:inline">Ekranı Uyanık Tut</span>
+      </button>
+      <button onclick="testAudioSystem()" class="px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-extrabold flex items-center gap-1.5">
+        <span aria-hidden="true" class="">🎵</span><span>Sesi Test Et</span>
+      </button>
+      <button onclick="toggleGiantTextMode()" aria-label="Yazı boyutu" class="px-3 py-1.5 rounded-xl bg-black/25 hover:bg-black/35 border border-white/20 flex items-center gap-1.5 text-xs font-bold">
+        <span aria-hidden="true" class="">🔠</span><span class="hidden sm:inline">Büyük Yazı</span>
+      </button>
+      <div class="bg-black/25 px-3 py-1.5 rounded-xl border border-white/20 text-xs font-mono flex items-center gap-2">
+        <span aria-hidden="true" class="">🕒</span><span id="current-time">--:--</span>
+      </div>
+      <button onclick="toggleVoiceMute()" aria-label="Sesleri aç/kapat" class="p-2 rounded-xl bg-black/25 hover:bg-black/35 border border-white/20">
+        <span aria-hidden="true" class="" id="sound-icon">🔊</span>
+      </button>
+    </div>
+  </div>
+  <!-- Test barı: yalnızca adres sonuna #test eklenirse görünür -->
+  <div id="test-bar" class="hidden bg-[#7A040B] border-t border-white/15 px-4 py-2 text-xs">
+    <div class="max-w-7xl mx-auto flex items-center justify-between gap-2">
+      <span>Test Barı (geliştirici)</span>
+      <div class="flex gap-1.5">
+        <button onclick="triggerMedicationAlarm(0, true)" class="px-2.5 py-1 bg-[#FFFDF9] text-[#B3000C] rounded-lg font-extrabold">Alarmı Tetikle</button>
+        <button onclick="resetAllDemoData()" class="px-2.5 py-1 bg-black/30 rounded-lg">Sıfırla</button>
+      </div>
+    </div>
+  </div>
+  <!-- Uyarı şeridi -->
+  <div class="bg-amber-100 text-amber-950 text-xs sm:text-sm font-bold px-4 py-2 text-center">
+    ⚠️ Alarmların çalması için bu sayfa açık kalmalı, ekran uyanık tutulmalı ve ses açık olmalıdır.
+  </div>
+</header>
+
+<div id="toast-container" class="fixed top-28 right-4 z-[60] flex flex-col gap-2 pointer-events-none max-w-sm w-full"></div>
+
+<main class="flex-1 max-w-7xl w-full mx-auto p-4 md:p-6">
+  <div class="space-y-6">
+
+    <img src="kapak.jpg" width="900" height="882" alt="Kalp önünde gülümseyen yaşlı çift" class="block mx-auto w-full max-w-md h-auto rounded-3xl shadow-lg">
+
+    <div class="bg-gradient-to-br from-[#E30A17] via-[#C80815] to-[#96050E] text-white rounded-3xl p-6 sm:p-8 shadow-xl">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <div class="inline-flex items-center gap-2 bg-white/15 px-3 py-1 rounded-full text-sm font-semibold mb-2">
+            <span aria-hidden="true" class="">☀️</span><span id="greeting-time-label">Sağlıklı Günler</span>
+          </div>
+          <h1 class="text-3xl sm:text-5xl font-black">Hoş Geldiniz <span id="user-greeting-title" class="text-amber-200"></span></h1>
+          <p class="text-red-100 text-lg mt-1 font-medium">Bugün kendinizi nasıl hissediyorsunuz?</p>
+        </div>
+        <button onclick="replayLastVoicePrompt()" class="elderly-tap bg-[#FFFDF9] hover:bg-red-50 text-[#C80815] px-5 py-3.5 rounded-2xl font-extrabold shadow-lg flex items-center gap-2.5">
+          <span aria-hidden="true" class="text-xl">🔊</span><span>Hitap Sesini Dinle</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+      <button onclick="reportManualWellBeing()" class="elderly-tap bg-[#FFFDF9] hover:bg-emerald-50 p-7 rounded-3xl shadow-lg flex flex-col items-center text-center justify-center gap-4 min-h-[240px] border-4 border-emerald-600">
+        <div class="w-24 h-24 rounded-full bg-emerald-600 flex items-center justify-center text-white"><span aria-hidden="true" class="text-5xl">👍</span></div>
+        <div>
+          <span class="block text-3xl font-black text-emerald-800">BEN İYİYİM</span>
+          <span class="text-slate-600 text-base font-bold mt-1 block">Aileye "iyiyim" mesajı gönder</span>
+        </div>
+      </button>
+
+      <div class="bg-[#FFFDF9] rounded-3xl p-6 shadow-lg border-2 border-[#EAE0D2] flex flex-col justify-between">
+        <div class="flex items-center justify-between">
+          <span class="text-xs uppercase font-extrabold bg-red-100 text-[#B3000C] px-3 py-1 rounded-full">İlaç Durumu</span>
+          <span class="text-sm font-black text-[#B3000C] bg-[#FAF6F0] px-2.5 py-0.5 rounded-lg border border-[#EAE0D2]" id="stat-med-compliance">0 / 0</span>
+        </div>
+        <div class="my-4 flex items-center gap-4">
+          <div class="w-16 h-16 shrink-0 flex items-center justify-center bg-red-50 text-[#E30A17] rounded-2xl border-2 border-red-200"><span aria-hidden="true" class="text-3xl">💊</span></div>
+          <div class="min-w-0 flex-1">
+            <h3 class="text-xl sm:text-2xl font-black truncate" id="card-next-med-name">-</h3>
+            <p class="text-slate-600 text-sm font-bold mt-1.5" id="card-next-med-instruction">-</p>
+          </div>
+        </div>
+        <button onclick="triggerMedicationAlarm(nextMedIndex(), true)" class="elderly-tap w-full py-4 bg-[#E30A17] hover:bg-[#B3000C] text-white font-black text-lg rounded-2xl shadow-md flex items-center justify-center gap-2">
+          <span aria-hidden="true" class="">🔊</span> Dinle & İçtim De
+        </button>
+      </div>
+
+      <button onclick="openSymptomModal()" class="elderly-tap bg-[#FFFDF9] hover:bg-red-50 p-7 rounded-3xl shadow-lg flex flex-col items-center text-center justify-center gap-4 min-h-[240px] border-4 border-[#E30A17]">
+        <div class="w-24 h-24 rounded-full bg-[#E30A17] flex items-center justify-center text-white"><span aria-hidden="true" class="text-5xl">☹️</span></div>
+        <div>
+          <span class="block text-3xl font-black text-[#B3000C]">KÖTÜYÜM</span>
+          <span class="text-slate-600 text-base font-bold mt-1 block">Ağrım veya şikayetim var</span>
+        </div>
+      </button>
+    </div>
+
+    <div class="bg-[#FFFDF9] rounded-3xl p-6 shadow-lg border border-[#EAE0D2]">
+      <h2 class="text-2xl font-extrabold mb-4 flex items-center gap-2"><span aria-hidden="true" class="text-[#E30A17]">📅</span> Bugünün İlaç Programı & Stok Durumu</h2>
+      <div id="patient-schedule-list" class="space-y-3"></div>
+    </div>
+
+    <button onclick="openMedModal()" class="w-full py-4 rounded-2xl bg-[#E30A17] text-white font-extrabold text-xl">➕ Yeni İlaç Ekle</button>
+
+    <button onclick="openPhoneModal()" class="w-full py-4 rounded-2xl border-2 border-slate-400 bg-[#FFFDF9] font-extrabold text-lg">✏️ Hitap ve Aile Numarası</button>
+
+    <a id="btn-dynamic-call" href="#" onclick="needPhone(event)" class="elderly-tap w-full bg-emerald-700 hover:bg-emerald-800 text-white font-black py-6 px-6 rounded-3xl shadow-xl border-4 border-emerald-300 flex items-center justify-center gap-3 text-2xl">
+      <span aria-hidden="true" class="text-4xl">📞</span><span id="btn-call-label">AİLEYİ ARA</span>
+    </a>
+  </div>
+</main>
+
+<div id="modal-phone" class="fixed inset-0 z-[55] bg-slate-950/90 flex items-center justify-center p-4 hidden" role="dialog" aria-modal="true">
+  <div class="max-w-md w-full bg-[#FFFDF9] rounded-3xl p-6 space-y-4">
+    <label for="name-input" class="block text-2xl font-black">Size nasıl hitap edelim?</label>
+    <input id="name-input" type="text" maxlength="30" class="w-full text-2xl font-bold p-4 rounded-2xl border-4 border-slate-300 bg-white">
+    <label for="phone-input" class="block text-2xl font-black">Aile telefon numarası</label>
+    <input id="phone-input" type="tel" inputmode="tel" autocomplete="tel" class="w-full text-2xl font-bold p-4 rounded-2xl border-4 border-slate-300 bg-white">
+    <p id="phone-error" class="hidden text-red-700 font-bold">Geçerli bir telefon numarası yazın.</p>
+    <button onclick="savePhone()" class="w-full py-4 bg-emerald-700 text-white font-black text-xl rounded-2xl">Kaydet</button>
+    <button onclick="closePhoneModal()" class="w-full py-3 bg-slate-200 font-bold rounded-xl">Vazgeç</button>
+  </div>
+</div>
+
+<div id="modal-med" class="fixed inset-0 z-[45] bg-slate-950/90 overflow-y-auto p-4 hidden" role="dialog" aria-modal="true">
+  <div class="max-w-md mx-auto bg-[#FFFDF9] rounded-3xl p-6 space-y-3">
+    <h2 id="med-form-title" class="text-2xl font-black">Yeni İlaç</h2>
+    <label class="block font-black">İlaç adı<input id="med-name" type="text" maxlength="40" class="w-full text-xl font-bold p-3 rounded-xl border-4 border-slate-300 bg-white"></label>
+    <label class="block font-black">Saat<input id="med-time" type="time" class="w-full text-xl font-bold p-3 rounded-xl border-4 border-slate-300 bg-white"></label>
+    <label class="block font-black">Talimat (ör. Yemekten sonra)<input id="med-instruction" type="text" maxlength="60" class="w-full text-xl font-bold p-3 rounded-xl border-4 border-slate-300 bg-white"></label>
+    <label class="block font-black">Kutuda kalan hap<input id="med-stock" type="number" inputmode="numeric" min="0" max="999" class="w-full text-xl font-bold p-3 rounded-xl border-4 border-slate-300 bg-white"></label>
+    <p id="med-error" class="hidden text-red-700 font-bold">İlaç adını, saati ve hap sayısını (0–999) yazın.</p>
+    <button onclick="saveMed()" class="w-full py-4 bg-emerald-700 text-white font-black text-xl rounded-2xl">Kaydet</button>
+    <button id="med-delete" onclick="deleteMed()" class="w-full py-3 border-2 border-red-700 text-red-700 font-bold rounded-xl">İlacı Sil</button>
+    <button onclick="closeMedModal()" class="w-full py-3 bg-slate-200 font-bold rounded-xl">Vazgeç</button>
+  </div>
+</div>
+
+<!-- İlaç alarmı -->
+<div id="modal-medication-alarm" class="fixed inset-0 z-50 bg-slate-950/90 flex items-center justify-center p-4 hidden" role="alertdialog" aria-modal="true">
+  <div class="max-w-2xl w-full bg-[#FFFDF9] rounded-3xl p-8 shadow-2xl border-4 border-[#E30A17] text-center">
+    <span class="px-4 py-1 bg-red-100 text-[#B3000C] font-black rounded-full text-sm">İLAÇ ZAMANI GELDİ</span>
+    <h2 id="modal-med-title" class="text-4xl font-black mt-3 mb-2">İlaç Vakti</h2>
+    <p id="modal-med-instruction" class="text-2xl font-black text-[#B3000C]">-</p>
+    <p id="modal-med-warning" class="hidden mt-3 text-lg font-black text-red-700 bg-red-50 border-2 border-red-300 rounded-xl p-3">⚠️ Kutuda hap kalmadı! Lütfen aileye haber verin.</p>
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-6">
+      <button onclick="confirmMedicationTaken()" class="elderly-tap bg-emerald-600 hover:bg-emerald-700 text-white font-black py-6 rounded-2xl text-2xl border-4 border-emerald-400">İÇTİM</button>
+      <button onclick="snoozeMedication()" class="elderly-tap bg-amber-500 hover:bg-amber-600 text-slate-950 font-black py-6 rounded-2xl text-xl border-4 border-amber-300">15 DK SONRA</button>
+    </div>
+  </div>
+</div>
+
+<!-- İlaç sonrası -->
+<div id="modal-post-med-feeling" class="fixed inset-0 z-50 bg-slate-950/95 flex items-center justify-center p-4 hidden">
+  <div class="max-w-4xl w-full bg-[#FFFDF9] rounded-3xl p-8 shadow-2xl border-4 border-[#EAE0D2] text-center flex flex-col min-h-[70vh]">
+    <h2 class="text-3xl sm:text-4xl font-black">Şifa Olsun, İyi Hissediyor Musun?</h2>
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 my-6 flex-1">
+      <button onclick="handlePostMedFeelingResponse('good')" class="elderly-tap bg-emerald-600 text-white rounded-3xl p-8 border-8 border-emerald-400 flex flex-col items-center justify-center gap-4">
+        <span aria-hidden="true" class="text-7xl">🙂</span><span class="text-5xl font-black">İYİYİM</span>
+      </button>
+      <button onclick="handlePostMedFeelingResponse('bad')" class="elderly-tap bg-[#E30A17] text-white rounded-3xl p-8 border-8 border-red-300 flex flex-col items-center justify-center gap-4">
+        <span aria-hidden="true" class="text-7xl">☹️</span><span class="text-5xl font-black">KÖTÜYÜM</span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- Belirtiler -->
+<div id="modal-symptoms" class="fixed inset-0 z-50 bg-slate-950/90 flex items-center justify-center p-4 hidden">
+  <div class="max-w-2xl w-full bg-[#FFFDF9] rounded-3xl p-6 shadow-2xl border-4 border-[#E30A17] text-center">
+    <h2 class="text-2xl font-black mb-2">Kendinizi Nasıl Hissediyorsunuz?</h2>
+    <p class="text-slate-600 mb-5 font-bold">Seçtiğinizde arama başlar.</p>
+    <div class="space-y-3">
+      <a href="tel:112" onclick="closeSymptomModal()" class="elderly-tap block w-full p-4 bg-[#B3000C] hover:bg-[#8F0009] text-white rounded-2xl font-black text-xl shadow-md">
+        <span aria-hidden="true" class="mr-2">🚑</span> Göğsümde Ağrı / Sıkışma Var → 112
+      </a>
+      <a href="tel:112" onclick="closeSymptomModal()" class="elderly-tap block w-full p-4 bg-[#B3000C] hover:bg-[#8F0009] text-white rounded-2xl font-black text-xl shadow-md">
+        <span aria-hidden="true" class="mr-2">🚑</span> Nefes Almakta Zorlanıyorum → 112
+      </a>
+      <a id="link-dizzy" href="#" onclick="closeSymptomModal(); needPhone(event)" class="elderly-tap block w-full p-4 bg-amber-600 hover:bg-amber-700 text-white rounded-2xl font-black text-xl shadow-md">
+        <span aria-hidden="true" class="mr-2">📞</span> Baş Dönmem / Halsizliğim Var → Aileyi Ara
+      </a>
+      <button onclick="closeSymptomModal()" class="elderly-tap w-full p-3 bg-slate-200 hover:bg-slate-300 text-slate-800 rounded-xl font-bold mt-2">Vazgeç / Kapat</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const STORAGE_KEY = 'canyoldasim_v2';
+const SNOOZE_MIN = 15;
+const GRACE_MIN = 180; // sayfa geç açılırsa kaçırılan ilaç için tolerans
+const today = () => new Date().toLocaleDateString('tr-TR');
+const phoneDigits = () => String(state.familyPhone || '').replace(/[^\d+]/g, '');
+
+function openPhoneModal() {
+  document.getElementById('name-input').value = state.salutation || '';
+  document.getElementById('phone-input').value = state.familyPhone || '';
+  document.getElementById('phone-error').classList.add('hidden');
+  document.getElementById('modal-phone').classList.remove('hidden');
+}
+function closePhoneModal() { document.getElementById('modal-phone').classList.add('hidden'); }
+function savePhone() {
+  const v = document.getElementById('phone-input').value.trim();
+  const digits = v.replace(/\D/g, '');
+  // Boş bırakılırsa numara silinir
+  if (v && (digits.length < 7 || digits.length > 15 || !/^\+?[\d\s()-]+$/.test(v))) {
+    return document.getElementById('phone-error').classList.remove('hidden');
+  }
+  state.salutation = document.getElementById('name-input').value.trim(); state.salutationSet = true;
+  state.familyPhone = v; saveStateToStorage(); renderAll(); closePhoneModal();
+  showToast('Bilgiler kaydedildi.', 'success');
+}
+function needPhone(e) {
+  if (phoneDigits()) return false;
+  if (e) e.preventDefault();
+  openPhoneModal();
+  return true;
+}
+
+const defaultData = {
+  salutation: '',
+  salutationSet: false,
+  familyPhone: '',
+  isGiantFont: false,
+  lastActiveDate: today(),
+  medications: [
+    { id: 1, name: 'Tansiyon İlacı', time: '09:00', instruction: 'Kahvaltıdan sonra',
+      voiceText: 'Günaydın {ad}, tansiyon ilacını içme vaktin geldi.',
+      stock: 7, status: 'pending', lastTriggeredDate: null, snoozeUntil: null }
+  ]
+};
+const fresh = () => JSON.parse(JSON.stringify(defaultData));
+
+let state = { isVoiceMuted: false, activeAlarmMedIndex: null, ...fresh() };
+let audioCtx = null, wakeLock = null, pendingTimeouts = [];
+
+/* ---------- Depolama (güvenli) ---------- */
+function loadStateFromStorage() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const saved = JSON.parse(raw);
+      if (saved && Array.isArray(saved.medications)) {
+        delete saved.isVoiceMuted; delete saved.activeAlarmMedIndex;
+        Object.assign(state, saved);
+        // Eski sürümün otomatik hitabını temizle
+        if (!saved.salutationSet && state.salutation === 'Canım') state.salutation = '';
+      }
+    }
+  } catch (e) { console.warn('Kayıt okunamadı, varsayılanlar kullanılıyor.'); }
+  checkDayRollover();
+  applyGiantFontState();
+}
+function saveStateToStorage() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+}
+function checkDayRollover() {
+  const t = today();
+  if (state.lastActiveDate !== t) {
+    state.lastActiveDate = t;
+    state.medications.forEach(m => { m.status = 'pending'; m.lastTriggeredDate = null; m.snoozeUntil = null; });
+    saveStateToStorage();
+    renderAll();
+  }
+}
+function resetAllDemoData() {
+  try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
+  pendingTimeouts.forEach(clearTimeout); pendingTimeouts = [];
+  state = { isVoiceMuted: false, activeAlarmMedIndex: null, ...fresh() };
+  ['modal-medication-alarm','modal-post-med-feeling','modal-symptoms'].forEach(id => document.getElementById(id).classList.add('hidden'));
+  applyGiantFontState(); renderAll();
+  showToast('Veriler sıfırlandı.', 'info');
+}
+
+/* ---------- Ekran uyanık tutma ---------- */
+async function toggleWakeLock() {
+  if (!('wakeLock' in navigator)) return showToast('Tarayıcınız ekran kilidini desteklemiyor.', 'info');
+  if (wakeLock) { await wakeLock.release(); wakeLock = null; updateWakeLockUI(false); return showToast('Ekran uyanık tutma kapatıldı.', 'info'); }
+  await requestWakeLock(true);
+}
+async function requestWakeLock(verbose) {
+  try {
+    wakeLock = await navigator.wakeLock.request('screen');
+    updateWakeLockUI(true);
+    wakeLock.addEventListener('release', () => { wakeLock = null; updateWakeLockUI(false); });
+    if (verbose) showToast('Ekran sürekli açık kalacak.', 'success');
+  } catch (e) { if (verbose) showToast('Ekran izni alınamadı.', 'info'); }
+}
+function updateWakeLockUI(on) {
+  const btn = document.getElementById('btn-wake-lock'), text = document.getElementById('wake-lock-text'), icon = document.getElementById('wake-lock-icon');
+  btn.className = on
+    ? 'px-3 py-1.5 rounded-xl bg-amber-400 text-red-950 border border-white flex items-center gap-1.5 text-xs font-extrabold'
+    : 'px-3 py-1.5 rounded-xl bg-black/25 hover:bg-black/35 border border-white/20 flex items-center gap-1.5 text-xs font-bold';
+  text.innerText = on ? 'Ekran Uyanık (Aktif)' : 'Ekranı Uyanık Tut';
+  
+}
+// Sekmeye dönünce kilidi yenile ve kaçan alarmları hemen kontrol et
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') {
+    if (wakeLock === null && 'wakeLock' in navigator && state.wakeWanted) requestWakeLock(false);
+    tick();
+  }
+});
+
+/* ---------- Ses ---------- */
+function initAudio() {
+  if (!audioCtx) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) audioCtx = new AC(); }
+  if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+}
+// İlk dokunuşta ses ve konuşma motorunu aç (tarayıcı engelini aşmak için)
+function unlockOnce() {
+  initAudio();
+  if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission();
+  try { if ('speechSynthesis' in window) { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } } catch (e) {}
+  if (!wakeLock && 'wakeLock' in navigator) { state.wakeWanted = true; requestWakeLock(false); }
+  ['click','touchstart','keydown'].forEach(ev => document.removeEventListener(ev, unlockOnce));
+}
+['click','touchstart','keydown'].forEach(ev => document.addEventListener(ev, unlockOnce));
+
+function playTone(freq, dur, delay = 0, type = 'sine') {
+  if (state.isVoiceMuted) return;
+  initAudio(); if (!audioCtx) return;
+  const t0 = audioCtx.currentTime + delay, osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+  osc.type = type; osc.frequency.setValueAtTime(freq, t0);
+  g.gain.setValueAtTime(0.35, t0); g.gain.exponentialRampToValueAtTime(0.01, t0 + dur);
+  osc.connect(g); g.connect(audioCtx.destination); osc.start(t0); osc.stop(t0 + dur);
+}
+const playAlarmChime = () => { playTone(523.25,.25,0,'triangle'); playTone(659.25,.25,.25,'triangle'); playTone(783.99,.45,.5,'triangle'); };
+const playSuccessChime = () => { playTone(587.33,.2,0); playTone(880,.35,.18); };
+
+function playVoiceMessage(text, onEnd) {
+  text = text.replace(/\s+([,!.?])/g, '$1'); // hitap boşsa
+  if (nativeApp && !state.isVoiceMuted) {
+    nativeApp.TextToSpeech.speak({ text, lang: 'tr-TR', rate: 0.85 }).catch(() => {}).then(() => onEnd && onEnd());
+    return;
+  }
+  if (state.isVoiceMuted || !('speechSynthesis' in window)) { if (onEnd) onEnd(); return; }
+  try {
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'tr-TR'; u.rate = 0.85;
+    if (onEnd) { u.onend = onEnd; u.onerror = onEnd; }
+    speechSynthesis.speak(u);
+  } catch (e) { if (onEnd) onEnd(); }
+}
+function testAudioSystem() {
+  playAlarmChime();
+  playVoiceMessage(`Merhaba ${state.salutation}, ses sistemi sorunsuz çalışıyor.`);
+  showToast('Ses ve melodi testi çalındı!', 'success');
+}
+function toggleVoiceMute() {
+  state.isVoiceMuted = !state.isVoiceMuted;
+  document.getElementById('sound-icon').textContent = state.isVoiceMuted ? '🔇' : '🔊';
+  showToast(state.isVoiceMuted ? 'Tüm sesler kapatıldı.' : 'Sesler açıldı.', 'info');
+}
+function replayLastVoicePrompt() {
+  playAlarmChime();
+  playVoiceMessage(`Merhaba ${state.salutation}, ilaç vakti geldiğinde sesli olarak bilgilendirileceksiniz.`);
+}
+function toggleGiantTextMode() {
+  state.isGiantFont = !state.isGiantFont; saveStateToStorage(); applyGiantFontState();
+  showToast(state.isGiantFont ? 'Büyük yazı modu açıldı.' : 'Normal yazı moduna dönüldü.', 'info');
+}
+function applyGiantFontState() {
+  document.getElementById('app-body').classList.toggle('giant-text-mode', !!state.isGiantFont);
+}
+
+/* ---------- İlaç ekleme / düzenleme ---------- */
+let editingId = null, deleteArmed = false;
+const el = id => document.getElementById(id);
+function openMedModal(id = null) {
+  const med = state.medications.find(m => m.id === id);
+  editingId = med ? med.id : null; deleteArmed = false;
+  el('med-form-title').innerText = med ? 'İlacı Düzenle' : 'Yeni İlaç';
+  el('med-name').value = med ? med.name : '';
+  el('med-time').value = med ? med.time : '';
+  el('med-instruction').value = med ? med.instruction : '';
+  el('med-stock').value = med ? med.stock : '';
+  el('med-delete').innerText = 'İlacı Sil';
+  el('med-delete').classList.toggle('hidden', !med);
+  el('med-error').classList.add('hidden');
+  el('modal-med').classList.remove('hidden');
+}
+function closeMedModal() { el('modal-med').classList.add('hidden'); }
+function saveMed() {
+  const name = el('med-name').value.trim(), time = el('med-time').value;
+  const instruction = el('med-instruction').value.trim(), raw = el('med-stock').value;
+  const stock = Number(raw);
+  if (!name || !time || raw === '' || !Number.isInteger(stock) || stock < 0 || stock > 999) return el('med-error').classList.remove('hidden');
+  let med = state.medications.find(m => m.id === editingId);
+  const timeChanged = !med || med.time !== time;
+  if (!med) { med = { id: Date.now(), status: 'pending', lastTriggeredDate: null, snoozeUntil: null }; state.medications.push(med); }
+  Object.assign(med, { name, time, instruction, stock, voiceText: `Merhaba {ad}, ${name} içme vaktin geldi.` });
+  // Saati bugün geçmiş yeni ayar yarın başlar (yanlışlıkla çift doz olmasın)
+  if (timeChanged && med.status !== 'taken') {
+    const [h, m] = time.split(':').map(Number), now = new Date();
+    med.status = h * 60 + m < now.getHours() * 60 + now.getMinutes() ? 'tomorrow' : 'pending';
+    med.snoozeUntil = null;
+  }
+  state.medications.sort((a, b) => a.time.localeCompare(b.time));
+  saveStateToStorage(); renderAll(); closeMedModal();
+  showToast(med.status === 'tomorrow' ? 'Kaydedildi. Saati geçtiği için alarm yarın başlar.' : 'İlaç kaydedildi.', 'success');
+}
+function deleteMed() {
+  if (!deleteArmed) { deleteArmed = true; el('med-delete').innerText = 'Silmek için tekrar dokunun'; return; }
+  state.medications = state.medications.filter(m => m.id !== editingId);
+  saveStateToStorage(); renderAll(); closeMedModal();
+  showToast('İlaç silindi.', 'info');
+}
+
+/* ---------- İlaç akışı ---------- */
+function nextMedIndex() {
+  let i = state.medications.findIndex(m => m.status !== 'taken' && m.status !== 'tomorrow');
+  if (i === -1) i = state.medications.findIndex(m => m.status !== 'taken');
+  return i === -1 ? 0 : i;
+}
+
+function triggerMedicationAlarm(idx, manual = false) {
+  if (state.activeAlarmMedIndex !== null) return; // üst üste binmeyi engelle
+  const med = state.medications[idx]; if (!med) return;
+  if (med.status === 'taken') { // çift doz koruması
+    showToast(`${med.name} bugün zaten içildi.`, 'info');
+    playVoiceMessage(`${med.name} bugün zaten içildi. Tekrar içmeyin.`); return;
+  }
+  state.activeAlarmMedIndex = idx;
+  document.getElementById('modal-med-title').innerText = med.name;
+  document.getElementById('modal-med-instruction').innerText = `${med.instruction} (Kutuda kalan: ${med.stock} hap)`;
+  document.getElementById('modal-med-warning').classList.toggle('hidden', med.stock > 0);
+  document.getElementById('modal-medication-alarm').classList.remove('hidden');
+  announceAlarm(med);
+}
+function announceAlarm(med) {
+  notifyAlarm(med);
+  playAlarmChime();
+  playVoiceMessage(med.voiceText.replaceAll('{ad}', state.salutation));
+}
+
+function confirmMedicationTaken() {
+  const idx = state.activeAlarmMedIndex;
+  if (idx === null) return;
+  const med = state.medications[idx];
+  playSuccessChime();
+  // Stok yalnızca ilk kez "içildi" işaretlenirken düşer
+  if (med.status !== 'taken' && med.stock > 0) med.stock -= 1;
+  med.status = 'taken';
+  med.snoozeUntil = null;
+  med.lastTriggeredDate = today();
+  state.activeAlarmMedIndex = null;
+  document.getElementById('modal-medication-alarm').classList.add('hidden');
+  saveStateToStorage(); renderAll();
+  if (med.stock === 0) showToast('Dikkat: İlaç stoğu bitti, aileye haber verin!', 'info');
+  else if (med.stock <= 3) showToast(`Kutuda ${med.stock} hap kaldı.`, 'info');
+  document.getElementById('modal-post-med-feeling').classList.remove('hidden');
+  playVoiceMessage(`Şifa olsun ${state.salutation}, ilacını içtin. Peki şu an kendini iyi hissediyor musun?`);
+}
+
+function snoozeMedication() {
+  const idx = state.activeAlarmMedIndex;
+  if (idx !== null) {
+    const med = state.medications[idx];
+    med.status = 'snoozed';
+    med.snoozeUntil = Date.now() + SNOOZE_MIN * 60000;
+    saveStateToStorage();
+  }
+  state.activeAlarmMedIndex = null;
+  document.getElementById('modal-medication-alarm').classList.add('hidden');
+  playVoiceMessage(`${SNOOZE_MIN} dakika sonra tekrar hatırlatacağım.`);
+  showToast(`Hatırlatıcı ${SNOOZE_MIN} dakika sonraya ertelendi.`, 'info');
+  renderAll();
+}
+
+function handlePostMedFeelingResponse(feeling) {
+  document.getElementById('modal-post-med-feeling').classList.add('hidden');
+  if (feeling === 'good') {
+    playSuccessChime();
+    playVoiceMessage(`Çok sevindim ${state.salutation}!`);
+  } else if (!phoneDigits()) {
+    playVoiceMessage(`Geçmiş olsun ${state.salutation}. Kayıtlı numara yok. Acil durumda 112'yi arayın.`);
+    openPhoneModal();
+  } else {
+    // Konuşma bitince (en geç 4 sn sonra) arama ekranına geç
+    let done = false;
+    const go = () => { if (done) return; done = true; window.location.href = `tel:${phoneDigits()}`; };
+    playVoiceMessage(`Geçmiş olsun ${state.salutation}, aileniz aranıyor.`, go);
+    pendingTimeouts.push(setTimeout(go, 4000));
+  }
+}
+
+/* ---------- Durum bildirimi (dürüst) ---------- */
+function reportManualWellBeing() {
+  if (needPhone()) return;
+  playSuccessChime();
+  playVoiceMessage(`Harika ${state.salutation}! Mesaj hazırlanıyor, lütfen gönder tuşuna basın.`);
+  showToast('Mesaj ekranı açılıyor. Gönder\'e basmazsanız aileye ulaşmaz.', 'success');
+  const body = encodeURIComponent('Ben iyiyim.');
+  pendingTimeouts.push(setTimeout(() => { window.location.href = `sms:${phoneDigits()}?body=${body}`; }, 1800));
+}
+function openSymptomModal() { document.getElementById('modal-symptoms').classList.remove('hidden'); }
+function closeSymptomModal() { document.getElementById('modal-symptoms').classList.add('hidden'); }
+
+/* ---------- Arayüz ---------- */
+function escapeHTML(s) { return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+const isMissed = med => {
+  const [h, m] = med.time.split(':').map(Number), now = new Date();
+  return now.getHours() * 60 + now.getMinutes() - (h * 60 + m) > GRACE_MIN;
+};
+
+/* ---------- Android uygulaması: arka plan bildirimi ve ses ---------- */
+const nativeApp = window.Capacitor?.isNativePlatform?.() ? window.Capacitor.Plugins : null;
+let lastSig = '', syncQueue = Promise.resolve();
+function syncNative() {
+  if (!nativeApp) return;
+  const sig = JSON.stringify(state.medications.map(m => [m.name, m.time, m.instruction, m.status, m.snoozeUntil]));
+  if (sig === lastSig) return;
+  lastSig = sig;
+  syncQueue = syncQueue.then(async () => {
+    const LN = nativeApp.LocalNotifications;
+    if ((await LN.requestPermissions()).display !== 'granted') return showToast('Bildirim izni verilmedi, hatırlatma çalışmaz!');
+    const old = await LN.getPending();
+    if (old.notifications.length) await LN.cancel(old);
+    const list = [];
+    state.medications.forEach((m, i) => {
+      const [hour, minute] = m.time.split(':').map(Number);
+      const base = { title: 'İlaç vakti: ' + m.name, body: m.instruction || m.time };
+      list.push({ ...base, id: i + 1, schedule: { on: { hour, minute }, allowWhileIdle: true } });
+      if (m.status === 'snoozed' && m.snoozeUntil > Date.now())
+        list.push({ ...base, id: 1000 + i, schedule: { at: new Date(m.snoozeUntil), allowWhileIdle: true } });
+    });
+    if (list.length) await LN.schedule({ notifications: list });
+  }).catch(() => { lastSig = ''; showToast('Hatırlatma kurulamadı!'); });
+}
+
+function renderAll() {
+  syncNative();
+  document.getElementById('user-greeting-title').innerText = state.salutation;
+  const call = document.getElementById('btn-dynamic-call');
+  call.href = phoneDigits() ? `tel:${phoneDigits()}` : '#';
+  document.getElementById('btn-call-label').innerText = phoneDigits() ? `AİLEYİ ARA (${state.familyPhone})` : 'NUMARA EKLE';
+  document.getElementById('link-dizzy').href = phoneDigits() ? `tel:${phoneDigits()}` : '#';
+
+  const meds = state.medications;
+  const taken = meds.filter(m => m.status === 'taken').length;
+  document.getElementById('stat-med-compliance').innerText = `${taken} / ${meds.length}`;
+  const next = meds[nextMedIndex()];
+  if (next) {
+    document.getElementById('card-next-med-name').innerText = next.name;
+    document.getElementById('card-next-med-instruction').innerText = `${next.time} · ${next.instruction}`;
+  }
+
+  else {
+    document.getElementById('card-next-med-name').innerText = 'İlaç yok';
+    document.getElementById('card-next-med-instruction').innerText = 'Yeni ilaç ekleyin';
+  }
+
+  const list = document.getElementById('patient-schedule-list');
+  list.innerHTML = meds.map((med, idx) => {
+    const low = med.stock <= 3;
+    const badge = low ? 'bg-red-100 text-red-700 border-red-300' : 'bg-emerald-100 text-emerald-800 border-emerald-300';
+    const stockText = med.stock === 0 ? 'Stok Bitti!' : `Kalan Stok: ${med.stock} hap`;
+    const status = med.status === 'taken' ? '<span class="text-xs font-black text-emerald-700">✓ İçildi</span>'
+      : med.status === 'snoozed' ? '<span class="text-xs font-black text-amber-700">⏰ Ertelendi</span>'
+      : med.status === 'tomorrow' ? '<span class="text-xs font-black text-slate-600">Yarın başlar</span>'
+      : isMissed(med) ? '<span class="text-xs font-black text-red-700">⚠️ Kaçırıldı, aileye veya doktora danışın</span>' : '';
+    return `<div class="p-4 rounded-2xl border-2 bg-[#FAF6F0] flex flex-col sm:flex-row justify-between sm:items-center gap-3">
+      <div>
+        <div class="flex items-center gap-2 flex-wrap">
+          <b>${escapeHTML(med.time)}</b> - <span class="text-lg font-black">${escapeHTML(med.name)}</span>
+          <span class="px-2.5 py-0.5 rounded-full text-xs font-black border ${badge}">${stockText}</span>${status}
+        </div>
+        <p class="text-xs text-slate-600 font-bold mt-0.5">${escapeHTML(med.instruction)}</p>
+      </div>
+      <button onclick="openMedModal(${med.id})" class="w-full sm:w-auto sm:ml-auto px-4 py-2 border-2 border-slate-400 font-bold rounded-xl">✏️ Düzenle / Stok</button>
+      <button onclick="triggerMedicationAlarm(${idx}, true)" class="w-full sm:w-auto px-4 py-2 bg-[#E30A17] text-white font-bold rounded-xl shadow">Dinle & İçtim De</button>
+    </div>`;
+  }).join('');
+}
+
+function showToast(msg, type = 'info') {
+  const c = document.getElementById('toast-container');
+  const t = document.createElement('div');
+  t.className = `p-4 rounded-2xl shadow-xl text-white font-bold ${type === 'success' ? 'bg-emerald-700' : 'bg-slate-900'}`;
+  t.innerText = msg; c.appendChild(t);
+  setTimeout(() => t.remove(), 4000);
+}
+
+/* ---------- PWA: servis çalışanı + bildirim ---------- */
+let swReg = null;
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').then(r => { swReg = r; }).catch(() => {});
+}
+function notifyAlarm(med) {
+  // Sayfa arka plandaysa sistem bildirimi göster (sayfa kapalıyken çalışmaz)
+  if (!document.hidden || !swReg || !('Notification' in window) || Notification.permission !== 'granted') return;
+  swReg.showNotification('İlaç vakti: ' + med.name, {
+    body: med.instruction, tag: 'med-' + med.id, renotify: true, requireInteraction: true,
+    vibrate: [300, 150, 300, 150, 600], icon: 'icon-192.png', badge: 'icon-192.png'
+  });
+}
+
+/* ---------- Zamanlayıcı ---------- */
+let lastTickSec = 0;
+function tick() {
+  const now = new Date();
+  checkDayRollover();
+  document.getElementById('current-time').innerText =
+    `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
+
+  // Alarm açık ve cevaplanmamışsa 30 sn'de bir tekrar çal
+  if (state.activeAlarmMedIndex !== null) {
+    if (now.getSeconds() % 30 === 0 && now.getTime() - lastTickSec > 1500) {
+      lastTickSec = now.getTime();
+      announceAlarm(state.medications[state.activeAlarmMedIndex]);
+    }
+    return;
+  }
+
+  const nowMin = now.getHours() * 60 + now.getMinutes();
+  state.medications.forEach((med, idx) => {
+    if (state.activeAlarmMedIndex !== null) return;
+    const [h, m] = med.time.split(':').map(Number);
+    const diff = nowMin - (h * 60 + m);
+    const inWindow = diff >= 0 && diff <= GRACE_MIN;
+    const due =
+      ((med.status === 'pending' || med.status === 'alerted') && inWindow) ||
+      (med.status === 'snoozed' && Date.now() >= med.snoozeUntil);
+    if (due) {
+      med.status = 'alerted';
+      med.lastTriggeredDate = today();
+      saveStateToStorage();
+      triggerMedicationAlarm(idx);
+    }
+  });
+}
+
+window.addEventListener('DOMContentLoaded', () => {
+  if (location.hash === '#test') document.getElementById('test-bar').classList.remove('hidden');
+  loadStateFromStorage();
+  renderAll();
+  nativeApp?.LocalNotifications.checkExactNotificationSetting()
+    .then(r => r.exact_alarm !== 'granted' && nativeApp.LocalNotifications.changeExactNotificationSetting())
+    .catch(() => {});
+  tick();
+  setInterval(tick, 1000);
+});
+</script>
+</body>
+</html>
